@@ -177,6 +177,12 @@
   }
   .iv-box b { color: #f0d060; }
   .iv-warn { background: rgba(240,120,120,0.10); border-left-color: rgba(240,120,120,0.6); }
+  .yy-footnote {
+    margin-top: 18px; padding: 12px 14px; border-radius: 8px;
+    background: rgba(127,140,220,0.07); border-left: 2px solid rgba(127,140,220,0.5);
+    font-size: 0.76rem; color: #99a; line-height: 1.9;
+  }
+  .yy-footnote b { color: #8ab; font-weight: normal; }
   .rz-grid { display: grid; grid-template-columns: 40px 1fr 1fr 58px; gap: 6px; align-items: center; margin-bottom: 6px; }
   .rz-grid > span { font-size: 0.78rem; color: #999; }
   .rz-grid select { margin-bottom: 0; padding: 7px 6px; font-size: 0.8rem; }
@@ -456,6 +462,15 @@ if ('serviceWorker' in navigator) {
         <button class="btn" onclick="doJiezou()">🥁 节奏起卦</button>
         <div class="loading" id="yy-loading-b"><div class="spinner"></div>正在数拍...</div>
         <div class="result" id="yy-result-b"></div>
+      </div>
+
+      <div class="yy-footnote">
+        <b>律制与阴阳说明</b><br>
+        本工具以<b>朱载堉十二等程律</b>（即通常说的十二平均律，2 的 12 次方根 ≈ 1.059463）为准：十二个半音等距，可循环闭合，转调无障碍。
+        律名沿用传统十二律吕（黄钟＝子＝do …… 应钟＝亥＝si），只作名称标识，音高按等程律计算；三分损益律是历史上的另一套律制，本工具不采用。
+        朱载堉 1584 年《律学新说》最先精确算出此律，比西方早数十年；但其是否经传教士西传并影响西方，学界至今存疑，此处不作定论。<br>
+        十二律吕另有阴阳：<b>阳律</b>为黄钟、太簇、姑洗、蕤宾、夷则、无射（子寅辰午申戌），<b>阴吕</b>为大吕、夹钟、仲吕、林钟、南吕、应钟（丑卯巳未酉亥），与地支阴阳同构。
+        <b>阴阳只作按钮上的标注，不参与起卦计算</b>；本门起卦只取音程协和度与地支序号，不因阴阳改变任何规则。
       </div>
     </div>
   </div>
@@ -2252,6 +2267,9 @@ function esc(s) {
 // 十二律 · 唱名 · 地支 一一对应：黄钟=子=do … 应钟=亥=si
 const LULV_12  = ["黄钟","大吕","太簇","夹钟","姑洗","仲吕","蕤宾","林钟","夷则","南吕","无射","应钟"];
 const CHANG_12 = ["do","升do","re","升re","mi","fa","升fa","sol","升sol","la","升la","si"];
+// 十二律吕阴阳（展示用）：单数位为阳「律」，双数位为阴「吕」，与地支阴阳同构
+// 注意：只作标注，不参与起卦计算
+const LULV_YY = LULV_12.map((_, i) => i % 2 === 0 ? "阳律" : "阴吕");
 
 // 半音数 → 音程名（按上行算，0–11）
 const INTERVAL_NAME = ["纯一度","小二度","大二度","小三度","大三度","纯四度","增四度",
@@ -2344,6 +2362,13 @@ function analyzeInterval(a, b) {
   };
 }
 
+// 展示层专用：资料统一教「和谐音程叠纯五度造矛盾」，但只有纯五度真能成立。
+// 纯一/纯八 → 补出纯五度（仍和谐）；纯四度 → 补回纯一度（仍和谐）；纯五度 → 补出大二度（成立）。
+// 算法保持原样，这里只用来决定界面上怎么说，不改动三传任何计算。
+function ivClashValid(tension) {
+  return HARMONIC_SEMI.indexOf(tension % 12) < 0;
+}
+
 // 当日日干支在六十甲子中的序号
 function yyDayIdx(d) {
   const t = d || new Date();
@@ -2369,7 +2394,7 @@ function initYinyue() {
 
   let ha = '', hb = '';
   for (let i = 0; i < 12; i++) {
-    const inner = `${CHANG_12[i]}<small>${LULV_12[i]}·${DIZHI[i]}</small>`;
+    const inner = `${CHANG_12[i]}<small>${LULV_12[i]}·${DIZHI[i]}·${LULV_YY[i]}</small>`;
     ha += `<button class="note-btn" data-i="${i}" onclick="pickNote('a',${i})">${inner}</button>`;
     hb += `<button class="note-btn" data-i="${i}" onclick="pickNote('b',${i})">${inner}</button>`;
   }
@@ -2425,7 +2450,10 @@ function updateIvPreview() {
   h += '<br>';
   if (r.harmonic) {
     h += `和谐音程本无克，但你既然有事来问，就说明有矛盾要显出来：在 <b>${CHANG_12[yyNoteB]}（${b}）</b> 上再叠一个纯五度 → `
-       + `<b>${CHANG_12[r.mo]}（${m}）</b>，与根音 <b>${CHANG_12[yyNoteA]}（${a}）</b> 相距 ${r.tension} 个半音（${INTERVAL_NAME[r.tension % 12]}），矛盾人为成立。`;
+       + `<b>${CHANG_12[r.mo]}（${m}）</b>，与根音 <b>${CHANG_12[yyNoteA]}（${a}）</b> 相距 ${r.tension} 个半音（${INTERVAL_NAME[r.tension % 12]}）。`;
+    h += ivClashValid(r.tension)
+      ? `矛盾人为成立 —— 相当于六壬「四课无克、循遥而发」自己去找一个克。`
+      : `<br><span style="color:#f90;">资料按原法在这里说「矛盾人为成立」，但补出的音与根音仍是「${INTERVAL_NAME[r.tension % 12]}」，属和谐音程 —— 这一处矛盾其实没有真正造出来。原法的三个例题全是纯五度，只有纯五度叠纯五度才得大二度。本工具照原法计算、不修改结果，只是把这一点如实标出。</span>`;
   } else {
     h += `不和谐音程可以直接取用 —— 这两个音就是初传与中传，不必补音。想再往下发一传，就续叠一个${r.name}。`;
   }
@@ -2501,7 +2529,10 @@ function renderYincheng(a, b, dayIdx, hourIdx, question) {
   html += iv.harmonic ? '<span style="color:#fb5;">和谐音程</span>' : '<span style="color:#5d5;">不和谐（＝克）</span>';
   if (iv.harmonic) {
     html += `<br>纯一／纯四／纯五／纯八本来「无克」。但你既然有事来问，必有不和谐处，所以在 <b>${DIZHI[b]}</b> 上再叠一个纯五度 → <b>${DIZHI[iv.mo]}（${CHANG_12[iv.mo]}）</b>，`
-         +  `与根音 <b>${DIZHI[a]}</b> 相距 ${iv.tension} 个半音（${INTERVAL_NAME[iv.tension % 12]}），矛盾人为成立 —— 相当于六壬「四课无克、循遥而发」自己去找一个克。`;
+         +  `与根音 <b>${DIZHI[a]}</b> 相距 ${iv.tension} 个半音（${INTERVAL_NAME[iv.tension % 12]}）。`;
+    html += ivClashValid(iv.tension)
+      ? `矛盾人为成立 —— 相当于六壬「四课无克、循遥而发」自己去找一个克。`
+      : `<br><span style="color:#f90;">原资料在这里说「矛盾人为成立」，但补出的音与根音仍是「${INTERVAL_NAME[iv.tension % 12]}」，属和谐音程 —— 这一处矛盾其实没有真正造出来。资料举的三个例题全是纯五度，只有纯五度叠纯五度才得大二度；纯一／纯八叠完是纯五度，纯四度叠完回到纯一度。本工具照原法保留三传，不修改计算，只把这一点如实标出。</span>`;
   } else {
     html += `<br>这个音程本身就不和谐，两音直接取用，不必补音。`;
   }
