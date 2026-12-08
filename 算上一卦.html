@@ -159,6 +159,39 @@
   .yi { color: #5d5; }
   .ji { color: #d55; }
 
+  /* 以乐起卦 */
+  .note-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 6px; }
+  .note-btn {
+    padding: 8px 2px; text-align: center;
+    background: #111; border: 1px solid #444; border-radius: 8px;
+    color: #bbb; font-size: 0.78rem; cursor: pointer; line-height: 1.35;
+    transition: all 0.15s;
+  }
+  .note-btn small { display: block; font-size: 0.64rem; color: #666; }
+  .note-btn:hover { border-color: #f0d060; }
+  .note-btn.on { border-color: #f0d060; background: #f0d060; color: #1a1a2e; font-weight: bold; }
+  .note-btn.on small { color: #6a5510; }
+  .iv-box {
+    background: rgba(127,140,220,0.10); border-left: 2px solid rgba(127,140,220,0.6);
+    border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 0.84rem; line-height: 1.85;
+  }
+  .iv-box b { color: #f0d060; }
+  .iv-warn { background: rgba(240,120,120,0.10); border-left-color: rgba(240,120,120,0.6); }
+  .rz-grid { display: grid; grid-template-columns: 40px 1fr 1fr 58px; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .rz-grid > span { font-size: 0.78rem; color: #999; }
+  .rz-grid select { margin-bottom: 0; padding: 7px 6px; font-size: 0.8rem; }
+  .rz-grid label { margin: 0; font-size: 0.72rem; color: #8ab; display: flex; align-items: center; justify-content: center; }
+  .rz-grid input[type=checkbox] { width: auto; margin: 0; }
+  .chuan-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  .chuan-table th, .chuan-table td {
+    padding: 7px 5px; border: 1px solid #333; font-size: 0.78rem; text-align: center;
+  }
+  .chuan-table th { background: rgba(240,208,96,0.1); color: #f0d060; font-weight: normal; }
+  .chuan-table td.k { color: #f0d060; font-weight: bold; }
+  .chuan-table tr.empty td { color: #d77; }
+  .gua6 { font-family: ui-monospace, monospace; font-size: 0.92rem; line-height: 1.7; letter-spacing: 1px; }
+  .gua6 .dong { color: #f0d060; }
+
   /* Tarot card */
   .tarot-cards { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
   .tarot-card {
@@ -252,6 +285,7 @@ if ('serviceWorker' in navigator) {
     <div class="tab" onclick="switchTab('tarot')">塔罗牌</div>
     <div class="tab" onclick="switchTab('huangli')">今日黄历</div>
     <div class="tab" onclick="switchTab('sanfa')">🔮 三法合参</div>
+    <div class="tab" onclick="switchTab('yinyue')">🎵 以乐起卦</div>
   </div>
 
   <!-- 小六壬 -->
@@ -350,6 +384,79 @@ if ('serviceWorker' in navigator) {
       <button class="btn" onclick="doSanfa()">🔮 三法合参起卦</button>
       <div class="loading" id="sf-loading"><div class="spinner"></div>三法并举，正在推算...</div>
       <div class="result" id="sf-result"></div>
+    </div>
+  </div>
+
+  <!-- 以乐起卦 -->
+  <div class="panel" id="panel-yinyue">
+    <div class="card">
+      <h2>🎵 以乐起卦</h2>
+      <p style="font-size:0.82rem;color:#999;line-height:1.75;margin-bottom:14px;">
+        两套接口：<b style="color:#f0d060;">音程</b>出大六壬三传，<b style="color:#f0d060;">节奏</b>出梅花／六爻。
+        核心只有一条——音程的「不和谐」就是术数里的「克」，而人只有在遇上不和谐的事时才会来问卦。
+        <br><span style="color:#8ab;">起卦是抄题，解卦才是做题；这里只做前者。</span>
+      </p>
+
+      <label>起卦方式</label>
+      <select id="yy-mode" onchange="switchYyMode()">
+        <option value="yincheng">音程起课 · 大六壬（绕过九宗门）</option>
+        <option value="jiezou">节奏起卦 · 梅花／六爻</option>
+      </select>
+
+      <!-- 音程起课 -->
+      <div id="yy-yincheng">
+        <label>① 弹哪两个音（下音 → 上音）</label>
+        <div style="font-size:0.76rem;color:#8ab;margin:0 0 4px;">下音（初传）</div>
+        <div class="note-row" id="yy-note-a"></div>
+        <div style="font-size:0.76rem;color:#8ab;margin:8px 0 4px;">上音（中传）</div>
+        <div class="note-row" id="yy-note-b"></div>
+        <div style="font-size:0.78rem;color:#888;margin:-4px 0 10px;">
+          点一下选中。任意有音高的乐器都行（笛、筝、琴，甚至一排碗）。上音必须高于下音，按上行音程算。
+        </div>
+
+        <div id="yy-iv-preview" class="iv-box" style="display:none;"></div>
+
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button class="btn" style="flex:1;" onclick="doYincheng()">🎼 音程起课</button>
+        </div>
+
+        <label>日干支（默认按今天，可改来复现旧课）</label>
+        <div style="display:flex;gap:8px;">
+          <select id="yy-day" style="flex:2;"></select>
+          <button class="btn" style="flex:1;font-size:0.85rem;letter-spacing:0;"
+                  onclick="resetYyToday()">用今天</button>
+        </div>
+        <label>时辰（决定用昼贵还是夜贵，05:00–17:00 为昼）</label>
+        <select id="yy-hour"></select>
+
+        <label>占问事项（可选）</label>
+        <input type="text" id="yy-question" placeholder="如：今晚还要不要回公司做账？">
+        <div class="loading" id="yy-loading-a"><div class="spinner"></div>正在排课...</div>
+        <div class="result" id="yy-result-a"></div>
+      </div>
+
+      <!-- 节奏起卦 -->
+      <div id="yy-jiezou" style="display:none;">
+        <label>① 两小节三拍子（共 6 拍），每拍填音符数与重音</label>
+        <div id="yy-beats"></div>
+        <div style="font-size:0.78rem;color:#888;line-height:1.7;margin:8px 0 12px;">
+          音符数：这一拍有几个音（填 0 表示只有一个休止符）。重音：时值平均 → 落在第一个音（正拍）；
+          时值不均 → 落在长音上。正拍＝阳爻，反拍＝阴爻。<br>
+          勾「重音被移位」表示这一拍用了连音线／切分／延音，重音被挪走 —— 这一爻就是动爻。
+        </div>
+
+        <label>② 用哪一版</label>
+        <select id="yy-rz-mode">
+          <option value="easy">简易版 · 数音符出梅花（不会节奏也能用）</option>
+          <option value="pro">进阶版 · 看重音出六爻（可有 0~6 个动爻）</option>
+        </select>
+
+        <label>占问事项（可选）</label>
+        <input type="text" id="yy-question2" placeholder="如：这个月业绩能达标吗？">
+        <button class="btn" onclick="doJiezou()">🥁 节奏起卦</button>
+        <div class="loading" id="yy-loading-b"><div class="spinner"></div>正在数拍...</div>
+        <div class="result" id="yy-result-b"></div>
+      </div>
     </div>
   </div>
 
@@ -1139,12 +1246,15 @@ function getJianchu(year, month, day) {
 // ============================================================
 
 function switchTab(name) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  // 按 onclick 里的名字匹配，而不是靠下标 —— 以后加标签页不会错位
+  document.querySelectorAll('.tab').forEach(t => {
+    const m = (t.getAttribute('onclick') || '').match(/switchTab\('([^']+)'\)/);
+    if (m && m[1] === name) t.classList.add('active');
+    else t.classList.remove('active');
+  });
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  const tabMap = {xiaoliu:0, meihua:1, liuyao:2, tarot:3, huangli:4, sanfa:5};
-  const idx = tabMap[name];
-  if (idx !== undefined) document.querySelectorAll('.tab')[idx].classList.add('active');
-  document.getElementById('panel-' + name).classList.add('active');
+  const panel = document.getElementById('panel-' + name);
+  if (panel) panel.classList.add('active');
 }
 
 // 绑定下拉框显示
@@ -2131,6 +2241,463 @@ function esc(s) {
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+// ============================================================
+// 以乐起卦（音乐 × 术数）
+//   方法来源：云野卦馆《音乐占卜教学》P5「乐与术——起卦」
+//   ① 音程起课 → 大六壬三传（绕过九宗门）
+//   ② 节奏起卦 → 简易版数音符出梅花 / 进阶版看重音出六爻
+//   核心只有一条：音程的「不和谐」＝ 术数里的「克」＝ 你来问卦的原因
+// ============================================================
+
+// 十二律 · 唱名 · 地支 一一对应：黄钟=子=do … 应钟=亥=si
+const LULV_12  = ["黄钟","大吕","太簇","夹钟","姑洗","仲吕","蕤宾","林钟","夷则","南吕","无射","应钟"];
+const CHANG_12 = ["do","升do","re","升re","mi","fa","升fa","sol","升sol","la","升la","si"];
+
+// 半音数 → 音程名（按上行算，0–11）
+const INTERVAL_NAME = ["纯一度","小二度","大二度","小三度","大三度","纯四度","增四度",
+                       "纯五度","小六度","大六度","小七度","大七度"];
+// 和谐音程：纯一度 / 纯四度 / 纯五度 / 纯八度（纯八 ≡ 纯一）
+const HARMONIC_SEMI = [0, 5, 7];
+
+const GAN_WUXING = {"甲":"木","乙":"木","丙":"火","丁":"火","戊":"土","己":"土","庚":"金","辛":"金","壬":"水","癸":"水"};
+const ZHI_WUXING = {"子":"水","丑":"土","寅":"木","卯":"木","辰":"土","巳":"火","午":"火","未":"土","申":"金","酉":"金","戌":"土","亥":"水"};
+const WX_SHENG = {"木":"火","火":"土","土":"金","金":"水","水":"木"};   // 我生
+const WX_KE    = {"木":"土","土":"水","水":"火","火":"金","金":"木"};   // 我克
+
+// 贵人歌诀：甲戊庚牛羊，乙己鼠猴乡，丙丁猪鸡位，壬癸蛇兔藏，六辛逢马虎
+// 每个日干两个贵人：数组第 1 个是昼贵，第 2 个是夜贵
+const GUIREN_BY_GAN = {
+  "甲":[1,7],  "戊":[1,7],  "庚":[1,7],   // 丑 未
+  "乙":[0,8],  "己":[0,8],               // 子 申
+  "丙":[11,9], "丁":[11,9],              // 亥 酉
+  "壬":[5,3],  "癸":[5,3],               // 巳 卯
+  "辛":[6,2]                             // 午 寅
+};
+// 十二贵神顺序永远不变
+const GUISHEN_NAMES = ["贵人","螣蛇","朱雀","六合","勾陈","青龙","天空","白虎","太常","玄武","太阴","天后"];
+
+// 六亲含义（只写传统通行义，不做额外引申）
+const LIUQIN_MEAN = {
+  "兄弟":"同辈、竞争与分财，主有人与你并肩，也主有人来分这一份",
+  "官鬼":"压力、约束与是非，主上级、规则、疾病一类的外在压迫",
+  "妻财":"钱财与实物收益，也主交易、妻室",
+  "子孙":"解厄、福气与晚辈，主有转圜、能松一口气、有药有解",
+  "父母":"长辈、文书与房产，主庇护、凭据、合同"
+};
+
+// 三爻（自下而上）→ 先天卦序：乾1 兑2 离3 震4 巽5 坎6 艮7 坤8
+const TRIGRAM_BY_LINES = {"111":1,"110":2,"101":3,"100":4,"011":5,"010":6,"001":7,"000":8};
+
+// —— 旬遁：当日所在旬，从「甲」起顺配十二支，余下两支即旬空 ——
+function xunDun(dayIdx) {
+  const xunStart = dayIdx - (dayIdx % 10);
+  const zhiStart = xunStart % 12;
+  const ganByZhi = {};
+  for (let i = 0; i < 10; i++) ganByZhi[(zhiStart + i) % 12] = TIANGAN[i];
+  return {
+    ganByZhi: ganByZhi,
+    kongwang: [(zhiStart + 10) % 12, (zhiStart + 11) % 12],
+    xunShou: JIAZI_60[xunStart]
+  };
+}
+
+// —— 十二贵神：从贵人所在支起，昼贵顺行（支递增）、夜贵逆行（支递减）——
+function paiGuishen(guiZhi, forward) {
+  const arr = new Array(12).fill("");
+  for (let k = 0; k < 12; k++) {
+    const z = forward ? (guiZhi + k) % 12 : ((guiZhi - k) % 12 + 12) % 12;
+    arr[z] = GUISHEN_NAMES[k];
+  }
+  return arr;
+}
+
+// —— 六亲：以日干为「我」——
+function liuQin(dayGan, zhi) {
+  const me = GAN_WUXING[dayGan], it = ZHI_WUXING[zhi];
+  if (!me || !it) return "—";
+  if (me === it) return "兄弟";
+  if (WX_KE[me] === it) return "妻财";       // 我克
+  if (WX_KE[it] === me) return "官鬼";       // 克我
+  if (WX_SHENG[me] === it) return "子孙";    // 我生
+  if (WX_SHENG[it] === me) return "父母";    // 生我
+  return "—";
+}
+
+// —— 音程分析 ——
+// a = 下音的地支索引，b = 上音的地支索引（地支索引本身就是半音位置）
+function analyzeInterval(a, b) {
+  const semi = ((b - a) % 12 + 12) % 12;
+  const harmonic = HARMONIC_SEMI.indexOf(semi) >= 0;
+  // 三传：初传取下音、中传取上音
+  //   和谐 → 必须人为造矛盾：在上方音再叠一个纯五度（+7）
+  //   不和谐 → 本可直接取用；若想再发一传，就续叠同一个音程（+semi）
+  const mo = harmonic ? (b + 7) % 12 : (b + semi) % 12;
+  return {
+    semi: semi,
+    harmonic: harmonic,
+    name: INTERVAL_NAME[semi],
+    chu: a,
+    zhong: b,
+    mo: mo,
+    // 补出来的音与根音相距几个半音（用来看矛盾是否成立）
+    tension: ((mo - a) % 12 + 12) % 12
+  };
+}
+
+// 当日日干支在六十甲子中的序号
+function yyDayIdx(d) {
+  const t = d || new Date();
+  return getJiaziIndex(t.getFullYear(), t.getMonth() + 1, t.getDate());
+}
+
+// —— 以乐起卦：面板状态 ——
+let yyNoteA = 0;   // 下音：do
+let yyNoteB = 7;   // 上音：sol
+let yyBeats = [
+  { n: 3, accent: "on",  dong: false },   // 前十六后八
+  { n: 2, accent: "on",  dong: false },   // 两个八分
+  { n: 1, accent: "on",  dong: false },   // 单音
+  { n: 3, accent: "on",  dong: false },
+  { n: 2, accent: "on",  dong: false },
+  { n: 1, accent: "on",  dong: false }
+];
+
+function initYinyue() {
+  const rowA = document.getElementById('yy-note-a');
+  const rowB = document.getElementById('yy-note-b');
+  if (!rowA || !rowB) return;
+
+  let ha = '', hb = '';
+  for (let i = 0; i < 12; i++) {
+    const inner = `${CHANG_12[i]}<small>${LULV_12[i]}·${DIZHI[i]}</small>`;
+    ha += `<button class="note-btn" data-i="${i}" onclick="pickNote('a',${i})">${inner}</button>`;
+    hb += `<button class="note-btn" data-i="${i}" onclick="pickNote('b',${i})">${inner}</button>`;
+  }
+  rowA.innerHTML = ha;
+  rowB.innerHTML = hb;
+
+  const sel = document.getElementById('yy-day');
+  let hd = '';
+  for (let i = 0; i < 60; i++) hd += `<option value="${i}">${JIAZI_60[i]}</option>`;
+  sel.innerHTML = hd;
+  sel.value = yyDayIdx();
+
+  const hs = document.getElementById('yy-hour');
+  let hh = '';
+  for (let i = 0; i < 12; i++) {
+    const h0 = String(i * 2).padStart(2, '0');
+    const h1 = String((i * 2 + 2) % 24).padStart(2, '0');
+    hh += `<option value="${i}">${DIZHI[i]}时（${h0}:00–${h1}:00）</option>`;
+  }
+  hs.innerHTML = hh;
+  hs.value = Math.floor((new Date().getHours() + 1) / 2) % 12;
+
+  renderBeatRows();
+  paintNotes();
+  updateIvPreview();
+}
+
+function pickNote(row, i) {
+  if (row === 'a') yyNoteA = i; else yyNoteB = i;
+  paintNotes();
+  updateIvPreview();
+}
+
+function paintNotes() {
+  ['a', 'b'].forEach(row => {
+    const box = document.getElementById('yy-note-' + row);
+    if (!box) return;
+    const cur = row === 'a' ? yyNoteA : yyNoteB;
+    box.querySelectorAll('.note-btn').forEach(btn => {
+      btn.classList.toggle('on', parseInt(btn.dataset.i) === cur);
+    });
+  });
+}
+
+function updateIvPreview() {
+  const box = document.getElementById('yy-iv-preview');
+  if (!box) return;
+  const r = analyzeInterval(yyNoteA, yyNoteB);
+  const a = DIZHI[yyNoteA], b = DIZHI[yyNoteB], m = DIZHI[r.mo];
+
+  let h = `音程：<b>${CHANG_12[yyNoteA]}</b> → <b>${CHANG_12[yyNoteB]}</b>　｜　<b>${r.name}</b>　｜　`;
+  h += r.harmonic ? '<span style="color:#fb5;">和谐</span>' : '<span style="color:#5d5;">不和谐 ＝ 克</span>';
+  h += '<br>';
+  if (r.harmonic) {
+    h += `和谐音程本无克，但你既然有事来问，就说明有矛盾要显出来：在 <b>${CHANG_12[yyNoteB]}（${b}）</b> 上再叠一个纯五度 → `
+       + `<b>${CHANG_12[r.mo]}（${m}）</b>，与根音 <b>${CHANG_12[yyNoteA]}（${a}）</b> 相距 ${r.tension} 个半音（${INTERVAL_NAME[r.tension % 12]}），矛盾人为成立。`;
+  } else {
+    h += `不和谐音程可以直接取用 —— 这两个音就是初传与中传，不必补音。想再往下发一传，就续叠一个${r.name}。`;
+  }
+  box.innerHTML = h;
+  box.style.display = 'block';
+}
+
+function switchYyMode() {
+  const v = document.getElementById('yy-mode').value;
+  document.getElementById('yy-yincheng').style.display = v === 'yincheng' ? 'block' : 'none';
+  document.getElementById('yy-jiezou').style.display = v === 'jiezou' ? 'block' : 'none';
+}
+
+function resetYyToday() {
+  document.getElementById('yy-day').value = yyDayIdx();
+  document.getElementById('yy-hour').value = Math.floor((new Date().getHours() + 1) / 2) % 12;
+}
+
+// —— 音程起课：渲染 ——
+function doYincheng() {
+  const loading = document.getElementById('yy-loading-a');
+  const resultDiv = document.getElementById('yy-result-a');
+  loading.classList.add('show');
+  resultDiv.classList.remove('show');
+
+  setTimeout(() => {
+    const dayIdx = parseInt(document.getElementById('yy-day').value) || 0;
+    const hourIdx = parseInt(document.getElementById('yy-hour').value) || 0;
+    const question = document.getElementById('yy-question').value.trim();
+    resultDiv.innerHTML = renderYincheng(yyNoteA, yyNoteB, dayIdx, hourIdx, question);
+    resultDiv.classList.add('show');
+    loading.classList.remove('show');
+
+    const iv = analyzeInterval(yyNoteA, yyNoteB);
+    const gz = JIAZI_60[dayIdx];
+    setAiContext(buildAiContext('音程起课（大六壬）', {
+      question,
+      lines: [
+        `日干支：${gz}　时辰：${DIZHI[hourIdx]}时`,
+        `音程：${CHANG_12[yyNoteA]}（${DIZHI[yyNoteA]}）→ ${CHANG_12[yyNoteB]}（${DIZHI[yyNoteB]}），${iv.name}${iv.harmonic ? '（和谐，已叠纯五度造矛盾）' : '（不和谐，直接取用）'}`,
+        `三传：初传${DIZHI[iv.chu]}、中传${DIZHI[iv.zhong]}、末传${DIZHI[iv.mo]}`
+      ]
+    }));
+  }, 500);
+}
+
+function renderYincheng(a, b, dayIdx, hourIdx, question) {
+  const iv = analyzeInterval(a, b);
+  const gz = JIAZI_60[dayIdx];
+  const dayGan = gz[0];
+  const hourName = DIZHI[hourIdx] + "时";
+  const hourReal = hourIdx * 2;                    // 该时辰的代表钟点
+  const isDay = hourReal >= 5 && hourReal < 17;    // 05:00–17:00 用昼贵
+  const gr = GUIREN_BY_GAN[dayGan] || [0, 8];
+  const guiZhi = isDay ? gr[0] : gr[1];
+  const gods = paiGuishen(guiZhi, isDay);
+  const dun = xunDun(dayIdx);
+  const chuan = [iv.chu, iv.zhong, iv.mo];
+  const chuanName = ["初传", "中传", "末传"];
+  const kongStr = DIZHI[dun.kongwang[0]] + DIZHI[dun.kongwang[1]];
+  const now2 = now();
+  const topic = detectTopic(question);
+
+  let html = `<h3>🎼 音程起课 · 大六壬</h3>`;
+  html += `<p>起课时间：${now2.year}年${now2.month}月${now2.day}日 ${String(now2.hour).padStart(2,'0')}:${String(now2.minute).padStart(2,'0')}</p>`;
+  if (question) html += `<p>占问事项：${question}　<span class="ana-tag">${topic.name}</span></p>`;
+  html += `<p>日干支：<b>${gz}</b>　时辰：<b>${hourName}</b>　旬首：<b>${dun.xunShou}</b>　旬空：<b>${kongStr}</b></p>`;
+
+  // 一、取音
+  html += `<h3>一、取音成课</h3>`;
+  html += `<div class="iv-box${iv.harmonic ? '' : ' iv-warn'}">`;
+  html += `音程：<b>${CHANG_12[a]}（${LULV_12[a]}·${DIZHI[a]}）</b> → <b>${CHANG_12[b]}（${LULV_12[b]}·${DIZHI[b]}）</b>　｜　<b>${iv.name}</b>　｜　`;
+  html += iv.harmonic ? '<span style="color:#fb5;">和谐音程</span>' : '<span style="color:#5d5;">不和谐（＝克）</span>';
+  if (iv.harmonic) {
+    html += `<br>纯一／纯四／纯五／纯八本来「无克」。但你既然有事来问，必有不和谐处，所以在 <b>${DIZHI[b]}</b> 上再叠一个纯五度 → <b>${DIZHI[iv.mo]}（${CHANG_12[iv.mo]}）</b>，`
+         +  `与根音 <b>${DIZHI[a]}</b> 相距 ${iv.tension} 个半音（${INTERVAL_NAME[iv.tension % 12]}），矛盾人为成立 —— 相当于六壬「四课无克、循遥而发」自己去找一个克。`;
+  } else {
+    html += `<br>这个音程本身就不和谐，两音直接取用，不必补音。`;
+  }
+  html += `</div>`;
+
+  // 二、三传
+  html += `<h3>二、三传</h3>`;
+  html += `<table class="chuan-table"><tr><th>传</th><th>地支</th><th>遁干</th><th>贵神</th><th>六亲</th><th>旬空</th></tr>`;
+  for (let i = 0; i < 3; i++) {
+    const z = chuan[i];
+    const gan = dun.ganByZhi[z];
+    const empty = dun.kongwang.indexOf(z) >= 0;
+    html += `<tr><td>${chuanName[i]}</td><td class="k">${DIZHI[z]}</td>`
+         +  `<td>${gan ? gan + DIZHI[z] : "空亡"}</td>`
+         +  `<td>${gods[z]}</td>`
+         +  `<td>${liuQin(dayGan, DIZHI[z])}</td>`
+         +  `<td>${empty ? "空" : "—"}</td></tr>`;
+  }
+  html += `</table>`;
+  html += `<p class="ana-hint">遁干按当日所在旬（${dun.xunShou}旬）顺推；旬空二支 ${kongStr} 上不配天干。</p>`;
+  if (!iv.harmonic) {
+    html += `<p class="ana-hint">不和谐音程按本门做法，两个音就够成课（初传、中传）。上面第三传是按同一个${iv.name}再续发一次补出来的，方便把三传看全；若事情在前两传已经说清，可以不用它。和谐音程那一支则是必须补的——不补就没有矛盾可取。</p>`;
+  }
+
+  // 三、贵神
+  html += `<h3>三、排贵神</h3>`;
+  html += `<div class="ana-step"><b>贵人歌诀</b>：甲戊庚牛羊，乙己鼠猴乡，丙丁猪鸡位，壬癸蛇兔藏，六辛逢马虎。<br>`
+       +  `${dayGan}日 → <b>${DIZHI[gr[0]]}</b>（昼贵）／<b>${DIZHI[gr[1]]}</b>（夜贵）。此时为<b>${hourName}</b>，属<b>${isDay ? "昼" : "夜"}</b>，`
+       +  `故用 <b>${DIZHI[guiZhi]}</b> 作贵人，<b>${isDay ? "顺行" : "逆行"}</b>排十二贵神。</div>`;
+  const gRow1 = DIZHI.slice(0, 6).map((z, i) => `${z}·${gods[i]}`).join("　");
+  const gRow2 = DIZHI.slice(6).map((z, i) => `${z}·${gods[i + 6]}`).join("　");
+  html += `<div class="ana-hint" style="line-height:1.95;">${gRow1}<br>${gRow2}</div>`;
+
+  // 四、读课
+  const qins = chuan.map(z => liuQin(dayGan, DIZHI[z]));
+  const empties = chuan.map((z, i) => dun.kongwang.indexOf(z) >= 0 ? chuanName[i] : null).filter(Boolean);
+  const wxs = chuan.map(z => ZHI_WUXING[DIZHI[z]]);
+
+  html += `<h3>四、读这一课</h3>`;
+  html += `<div class="ana-chain"><b>三传结构</b>：${chuanName.map((n, i) => `${n}「${DIZHI[chuan[i]]}」`).join(" → ")}，`
+       +  `六亲依次为 <b>${qins.join(" → ")}</b>。<br>`
+       +  `初传主事情的起因、中传主中途的周旋、末传主最后的落点。这一课从「${qins[0]}」起手 —— ${LIUQIN_MEAN[qins[0]] || "结构不明"}；`
+       +  `走到「${qins[1]}」—— ${LIUQIN_MEAN[qins[1]] || "结构不明"}；落在「${qins[2]}」—— ${LIUQIN_MEAN[qins[2]] || "结构不明"}。</div>`;
+
+  let flow = `<div class="ana-step"><b>五行走向</b>：${wxs.join(" → ")}`;
+  if (WX_SHENG[wxs[0]] === wxs[1] && WX_SHENG[wxs[1]] === wxs[2]) {
+    flow += `，三传一路相生，气脉顺接，事情能一段接一段地带下去。`;
+  } else if (WX_KE[wxs[0]] === wxs[1] || WX_KE[wxs[1]] === wxs[2]) {
+    const at = WX_KE[wxs[0]] === wxs[1] ? "初传转中传" : "中传转末传";
+    flow += `，中间有克 —— 卡在「${at}」这一环，那里是整件事最容易停住的地方。`;
+  } else {
+    flow += `，生克交错，不是一条直线走完，中途会有回折。`;
+  }
+  flow += `</div>`;
+  html += flow;
+
+  if (empties.length) {
+    html += `<p class="ana-hint">${empties.join("、")}落旬空。「空」不是「没有」，而是这一环暂时不实、容易悬着或被搁下，判断时要打折看。</p>`;
+  }
+
+  html += `<div class="ana-topic"><span class="ana-tag">结合所问</span>`
+       +  `就你问的「${topic.name}」这件事，把三传的落点对着看：${topic.lens}。`
+       +  (topic.focus && topic.focus.length ? `<br><span class="ana-hint">该重点看：${topic.focus.join("、")}。</span>` : "")
+       +  `</div>`;
+
+  html += `<p class="ana-note">课体格局（顾祖、涉害、昴星、别责等）要靠完整的九宗门与神煞功底才能定，这里只呈现三传、贵神、旬空、遁干这些客观结构，不下格局断语。<br>`
+       +  `另外说明：音程起课是按「不和谐＝克」这个接口借来的起课法，适合朋友之间随手一用；正式求测者未必认这套起卦方式。</p>`;
+  html += rationalNote();
+  return html;
+}
+
+// —— 节奏起卦 ——
+function renderBeatRows() {
+  const box = document.getElementById('yy-beats');
+  if (!box) return;
+  let h = `<div class="rz-grid"><span>拍</span><span>音符数</span><span>重音</span><span>动爻</span></div>`;
+  for (let i = 0; i < 6; i++) {
+    const b = yyBeats[i];
+    let opts = "";
+    for (let n = 0; n <= 6; n++) {
+      opts += `<option value="${n}"${n === b.n ? " selected" : ""}>${n === 0 ? "休止符" : n + " 个音"}</option>`;
+    }
+    h += `<div class="rz-grid">`
+      +  `<span>第${i + 1}拍</span>`
+      +  `<select onchange="setBeat(${i},'n',this.value)">${opts}</select>`
+      +  `<select onchange="setBeat(${i},'accent',this.value)">`
+      +  `<option value="on"${b.accent === "on" ? " selected" : ""}>正拍</option>`
+      +  `<option value="off"${b.accent === "off" ? " selected" : ""}>反拍</option>`
+      +  `</select>`
+      +  `<label><input type="checkbox"${b.dong ? " checked" : ""} onchange="setBeat(${i},'dong',this.checked)"></label>`
+      +  `</div>`;
+  }
+  box.innerHTML = h;
+}
+
+function setBeat(i, k, v) {
+  if (!yyBeats[i]) return;
+  if (k === "n") yyBeats[i].n = parseInt(v) || 0;
+  else if (k === "accent") yyBeats[i].accent = v;
+  else yyBeats[i].dong = !!v;
+}
+
+function doJiezou() {
+  const loading = document.getElementById('yy-loading-b');
+  const resultDiv = document.getElementById('yy-result-b');
+  loading.classList.add('show');
+  resultDiv.classList.remove('show');
+
+  setTimeout(() => {
+    const mode = document.getElementById('yy-rz-mode').value;
+    const question = document.getElementById('yy-question2').value.trim();
+    const desc = yyBeats.map((b, i) => `第${i + 1}拍${b.n === 0 ? "休止" : b.n + "音"}`).join("、");
+    resultDiv.innerHTML = mode === 'easy'
+      ? renderJiezouEasy(question, desc)
+      : renderJiezouPro(question, desc);
+    resultDiv.classList.add("show");
+    loading.classList.remove("show");
+
+    setAiContext(buildAiContext(mode === 'easy' ? '节奏起卦（梅花）' : '节奏起卦（六爻）', {
+      question,
+      lines: [
+        `节奏（两小节三拍子）：${desc}`,
+        mode === 'easy' ? "定阴阳依据：每拍音符数奇偶（奇阳偶阴、单独休止为阴）" : "定阴阳依据：重音位置（正拍阳、反拍阴）"
+      ]
+    }));
+  }, 500);
+}
+
+function renderJiezouEasy(question, desc) {
+  const total = yyBeats.reduce((s, b) => s + b.n, 0);
+  const lines = yyBeats.map(b => (b.n > 0 && b.n % 2 === 1) ? 1 : 0);
+  const dongYao = ((total - 1) % 6 + 6) % 6 + 1;
+  const upper = TRIGRAM_BY_LINES[lines.slice(3).join("")] || 8;
+  const lower = TRIGRAM_BY_LINES[lines.slice(0, 3).join("")] || 8;
+
+  let html = `<h3>🥁 节奏起卦 · 简易版（梅花）</h3>`;
+  html += `<p>节奏：${desc}</p>`;
+  html += `<div class="ana-step"><b>定阴阳</b>：逐拍数音符，奇数＝阳、偶数＝阴、单个休止符＝阴。<br>`
+       +  yyBeats.map((b, i) => `第${i + 1}拍 ${b.n === 0 ? "休止" : b.n + " 音"} → ${lines[i] ? "阳" : "阴"}`).join("；")
+       +  `<br><span class="ana-hint">由初爻往上排满六爻。</span></div>`;
+  html += `<div class="ana-step"><b>定变爻</b>：两小节共 <b>${total}</b> 个音符，从初爻往上数到 ${total}（超过 6 就绕回来），落在<b>第 ${dongYao} 爻</b>。</div>`;
+  html += `<p class="ana-hint">这一版本质是「变相的取活时法」——不懂节奏也能用，随机性主要来自你随口报的那个节奏。</p>`;
+  html += `<hr style="border:none;border-top:1px solid #333;margin:14px 0;">`;
+  const res = buildMeihuaResult(upper, lower, dongYao, "节奏起卦（简易版）", desc);
+  html += renderMeihua(res, question);
+  return html;
+}
+
+function renderJiezouPro(question, desc) {
+  const lines = yyBeats.map(b => b.accent === "on" ? 1 : 0);
+  const dongs = yyBeats.map((b, i) => b.dong ? i + 1 : 0).filter(Boolean);
+  const upIdx = TRIGRAM_BY_LINES[lines.slice(3).join("")] || 8;
+  const loIdx = TRIGRAM_BY_LINES[lines.slice(0, 3).join("")] || 8;
+  const benGua = LIUSHI4_NAMES[`${upIdx}${loIdx}`] || "未知卦";
+  const changed = lines.map((v, i) => dongs.indexOf(i + 1) >= 0 ? 1 - v : v);
+  const upC = TRIGRAM_BY_LINES[changed.slice(3).join("")] || 8;
+  const loC = TRIGRAM_BY_LINES[changed.slice(0, 3).join("")] || 8;
+  const bianGua = dongs.length ? (LIUSHI4_NAMES[`${upC}${loC}`] || "未知卦") : "无变卦";
+  const posNames = ["初爻", "二爻", "三爻", "四爻", "五爻", "上爻"];
+  const benJx = LIUSHI4_JUDGE[benGua] || "平";
+  const bianJx = dongs.length ? (LIUSHI4_JUDGE[bianGua] || "平") : null;
+  const jxClass = benJx.indexOf("吉") >= 0 ? "lucky" : benJx.indexOf("凶") >= 0 ? "unlucky" : "neutral";
+
+  let html = `<h3>🥁 节奏起卦 · 进阶版（六爻）</h3>`;
+  html += `<p>节奏：${desc}</p>`;
+  html += `<div class="ana-step"><b>定阴阳</b>：重音落在<b>正拍</b>为阳爻、落在<b>反拍</b>为阴爻。`
+       +  `找重音的办法 —— 时值平均就看第一个音，时值不平均就看长音那一个。</div>`;
+
+  html += `<h3>卦象</h3>`;
+  html += `<div class="gua6">`;
+  for (let i = 5; i >= 0; i--) {
+    const yang = lines[i] === 1;
+    const isD = dongs.indexOf(i + 1) >= 0;
+    const bar = yang ? "▬▬▬▬▬" : "▬▬　▬▬";
+    const mark = isD ? (yang ? "　○ 动" : "　× 动") : "";
+    html += `<div class="${isD ? 'dong' : ''}">${posNames[i]}　${bar}${mark}</div>`;
+  }
+  html += `</div>`;
+
+  html += `<p>本卦：<b>${benGua}</b>（<span class="${jxClass}">${benJx}</span>）`
+       +  (dongs.length ? `　→　变卦：<b>${bianGua}</b>（${bianJx}）` : "")
+       +  `</p>`;
+  html += `<p>动爻：<b>${dongs.length ? dongs.map(d => posNames[d - 1]).join("、") + `（共 ${dongs.length} 个）` : "无（六爻皆静，属静卦）"}</b></p>`;
+  html += `<p class="ana-hint">这正是这一版的价值：时间卦、报数卦只能出一个动爻，而用「重音被连音线／切分／延音挪走」来取，动爻可以有 0～6 个。</p>`;
+
+  if (dongs.length) {
+    html += `<div class="ana-step"><b>动爻提示</b>：` +
+      dongs.map(d => `第 ${d} 爻（${posNames[d - 1]}）—— ${YAO_STAGE[d - 1]}`).join("；") + `。</div>`;
+  }
+
+  html += `<p class="ana-note">这一版只呈现卦象与动爻。六爻断卦还要装纳甲、定六亲、排世应、看旬空月建，那属于解卦的事，不在起卦环节里；`
+       +  `要看完整的六爻六亲世应，请用「六爻起卦」那一页。这里给的吉凶取自本卦与变卦的卦象评级，不是断卦结论。</p>`;
+  html += rationalNote();
+  return html;
+}
+
 // 把当前卦象组装成给 AI 的结构化上下文
 function buildAiContext(kind, payload) {
   const topic = detectTopic(payload.question || '');
@@ -2233,6 +2800,7 @@ async function askAiDeep() {
   const today = new Date();
   const str = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
   document.getElementById('hl-date').value = str;
+  if (typeof initYinyue === 'function') initYinyue();
 })();
 </script>
 </body>
