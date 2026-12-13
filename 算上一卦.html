@@ -195,6 +195,10 @@
   .chuan-table th { background: rgba(240,208,96,0.1); color: #f0d060; font-weight: normal; }
   .chuan-table td.k { color: #f0d060; font-weight: bold; }
   .chuan-table tr.empty td { color: #d77; }
+  .zhuang-table td { padding: 5px 3px; font-size: 0.74rem; }
+  .zhuang-table td small { font-size: 0.6rem; }
+  .zhuang-table tr.dong-row td { background: rgba(240,208,96,0.07); }
+  .fu-shen { color: #8ab; font-size: 0.7rem; }
   .gua6 { font-family: ui-monospace, monospace; font-size: 0.92rem; line-height: 1.7; letter-spacing: 1px; }
   .gua6 .dong { color: #f0d060; }
 
@@ -341,7 +345,7 @@ if ('serviceWorker' in navigator) {
   <div class="panel" id="panel-liuyao">
     <div class="card">
       <h2>六爻 · 铜钱起卦</h2>
-      <p style="font-size:0.85rem;color:#aaa;margin-bottom:12px;">模拟掷三枚铜钱，共六次，自动得出本卦与变卦</p>
+      <p style="font-size:0.85rem;color:#aaa;margin-bottom:12px;">模拟掷三枚铜钱，共六次，装齐九字段：八宫世应 · 纳甲干支 · 六亲（含伏神） · 六神 · 纳音长生</p>
       <label>占问事项（可选）</label>
       <input type="text" id="ly-question" placeholder="如：这次投资能否盈利？">
       <button class="btn" onclick="doLiuyao()">📿 开始掷卦</button>
@@ -1534,6 +1538,198 @@ function renderMeihua(res, question) {
 // 六爻
 // ============================================================
 
+// —— 八宫归属：宫 → [本宫,一世,二世,三世,四世,五世,游魂,归魂]，世爻位次 ——
+const BAGUA_GONG_WX = {"乾":"金","兑":"金","离":"火","震":"木","巽":"木","坎":"水","艮":"土","坤":"土"};
+// 每宫八卦序（京房八宫），配合位次世爻：本宫6/一世1/二世2/三世3/四世4/五世5/游魂4/归魂3
+const GONG_GUA = {
+  "乾":["乾为天","天风姤","天山遁","天地否","风地观","山地剥","火地晋","火天大有"],
+  "坎":["坎为水","水泽节","水雷屯","水火既济","泽火革","雷火丰","地火明夷","地水师"],
+  "艮":["艮为山","山火贲","山天大畜","山泽损","火泽睽","天泽履","风泽中孚","风山渐"],
+  "震":["震为雷","雷地豫","雷水解","雷风恒","地风升","水风井","泽风大过","泽雷随"],
+  "巽":["巽为风","风天小畜","风火家人","风雷益","天雷无妄","火雷噬嗑","山雷颐","山风蛊"],
+  "离":["离为火","火山旅","火风鼎","火水未济","山水蒙","风水涣","天水讼","天火同人"],
+  "坤":["坤为地","地雷复","地泽临","地天泰","雷天大壮","泽天夬","水天需","水地比"],
+  "兑":["兑为泽","泽水困","泽地萃","泽山咸","水山蹇","地山谦","雷山小过","雷泽归妹"]
+};
+const GONG_POS = [6,1,2,3,4,5,4,3]; // 对应上列八个位次的世爻位置
+const GONG_POS_NAME = ["本宫","一世","二世","三世","四世","五世","游魂","归魂"];
+// 卦名 → {宫, 宫五行, 位次索引, 世爻}
+const GUA_GONG_MAP = (function(){
+  const m = {};
+  for (const gong in GONG_GUA) {
+    GONG_GUA[gong].forEach((name, i) => {
+      m[name] = { gong, wx: BAGUA_GONG_WX[gong], posIdx: i, posName: GONG_POS_NAME[i], shi: GONG_POS[i] };
+    });
+  }
+  return m;
+})();
+
+// —— 纳甲：天干（乾内甲外壬、坤内乙外癸，余六卦内外同干）+ 地支顺逆 ——
+const NAJIA_GAN = {
+  "乾":["甲","壬"], "坤":["乙","癸"], "震":["庚","庚"], "巽":["辛","辛"],
+  "坎":["戊","戊"], "离":["己","己"], "艮":["丙","丙"], "兑":["丁","丁"]
+};
+const NAJIA_ZHI_START = {"乾":0,"震":0,"坎":2,"艮":4,"坤":7,"巽":1,"离":3,"兑":5}; // 初爻起支在地支表中的索引
+const NAJIA_ZHI_DIR   = {"乾":1,"震":1,"坎":1,"艮":1,"坤":-1,"巽":-1,"离":-1,"兑":-1}; // 阳卦顺、阴卦逆
+
+// —— 六亲：以宫五行为「我」——（另组 WX_* 定义在以乐起卦节，此处用 LQ_ 前缀避免重名）
+const LQ_SHENG = {"木":"火","火":"土","土":"金","金":"水","水":"木"};
+const LQ_KE    = {"木":"土","土":"水","水":"火","火":"金","金":"木"};
+const LQ_ZHI_WX = {"子":"水","丑":"土","寅":"木","卯":"木","辰":"土","巳":"火","午":"火","未":"土","申":"金","酉":"金","戌":"土","亥":"水"};
+function liuqinOf(gongWx, zhi) {
+  const it = LQ_ZHI_WX[zhi];
+  if (it === gongWx) return "兄弟";
+  if (LQ_SHENG[it] === gongWx) return "父母";
+  if (LQ_SHENG[gongWx] === it) return "子孙";
+  if (LQ_KE[it] === gongWx) return "官鬼";
+  if (LQ_KE[gongWx] === it) return "妻财";
+  return "—";
+}
+
+// —— 六神：按日干起初爻，固定次序顺排 ——
+const LIUSHEN_ORDER = ["青龙","朱雀","勾陈","螣蛇","白虎","玄武"];
+const LIUSHEN_START = {"甲":0,"乙":0,"丙":1,"丁":1,"戊":2,"己":3,"庚":4,"辛":4,"壬":5,"癸":5};
+const LIUSHEN_MEAN = {
+  "青龙":"喜庆", "朱雀":"口舌文书", "勾陈":"田土阻滞",
+  "螣蛇":"虚惊怪异", "白虎":"伤病凶丧", "玄武":"暗昧盗贼"
+};
+
+// —— 十二长生：五行长生起点，阳顺阴逆（纳音/卦宫辅助取象，不决定吉凶）——
+const CSHENG_12 = ["长生","沐浴","冠带","临官","帝旺","衰","病","死","墓","绝","胎","养"];
+const CSHENG_START = {"木":11,"火":2,"金":5,"水":8,"土":8}; // 木亥(11)/火寅(2)/金巳(5)/水土申(8)
+
+// 爻位阴阳名：阳爻称九，阴爻称六；初二称「初九/初六」、上称「上九/上六」、中间「九二/六二」
+const YAO_POS_NAME = ["初","二","三","四","五","上"];
+function yaoName(pos, yang) {
+  const p = YAO_POS_NAME[pos-1];
+  if (pos === 1 || pos === 6) return p + (yang ? "九" : "六");
+  return (yang ? "九" : "六") + p;
+}
+
+// 拆一卦的内外经卦名（键 = 上卦索引+下卦索引）
+function guaTrigrams(guaName) {
+  for (const k in LIUSHI4_NAMES) {
+    if (LIUSHI4_NAMES[k] === guaName) {
+      return { upName: BAGUA_NAMES[parseInt(k[0],10)], loName: BAGUA_NAMES[parseInt(k[1],10)] };
+    }
+  }
+  return null;
+}
+
+// 纳甲装一卦六爻。yaos[i]: 6老阴 7少阳 8少阴 9老阳（自初至上）
+// opt: { wx, shi } 覆盖——变卦仍按本宫五行取六亲、世应不随变卦移动
+function najiaGua(guaName, yaos, opt) {
+  const gongInfo = GUA_GONG_MAP[guaName];
+  const tg = guaTrigrams(guaName);
+  if (!gongInfo || !tg) return null;
+  const wx = (opt && opt.wx) || gongInfo.wx;
+  const shi = (opt && opt.shi) || gongInfo.shi;
+  const ying = ((shi + 2) % 6) + 1;
+  const rows = [];
+  for (let i = 0; i < 6; i++) {
+    const trigram = i < 3 ? tg.loName : tg.upName;
+    const gan = NAJIA_GAN[trigram][i < 3 ? 0 : 1];
+    const step = NAJIA_ZHI_DIR[trigram];   // 阳顺 +1 / 阴逆 -1
+    const base = NAJIA_ZHI_START[trigram]; // 初爻起支索引
+    // 六爻隔位顺/逆：乾震子寅辰午申戌（+2），坤未巳卯丑亥酉（-2）
+    const zhiIdx = ((base + step * 2 * i) % 12 + 12) % 12;
+    const zhi = DIZHI[zhiIdx];
+    const yang = yaos[i] === 7 || yaos[i] === 9;
+    const isDong = yaos[i] === 6 || yaos[i] === 9;
+    rows.push({
+      pos: i + 1, name: yaoName(i + 1, yang), yang, isDong,
+      dongMark: yaos[i] === 9 ? "○" : yaos[i] === 6 ? "×" : "",
+      gan, zhi, ganzhi: gan + zhi, wuXing: LQ_ZHI_WX[zhi],
+      liuqin: liuqinOf(wx, zhi),
+      shiying: (i + 1) === shi ? "世" : ((i + 1) === ying ? "应" : "")
+    });
+  }
+  return { gongInfo, upName: tg.upName, loName: tg.loName, rows, shi, ying, wx };
+}
+
+// 伏神：本卦缺某六亲 → 从本宫首卦（纯卦）找该六亲所在爻，伏在同爻位（飞神）之下
+function fushenOf(guaName, presentLiuqin, gongInfo) {
+  const pureName = GONG_GUA[gongInfo.gong][0];
+  const pureYaos = [7,7,7,7,7,7]; // 纯卦只看干支与六亲，阴阳不影响纳甲
+  const pure = najiaGua(pureName, pureYaos);
+  if (!pure) return [];
+  const out = [];
+  for (const lq of ["父母","子孙","官鬼","妻财","兄弟"]) {
+    if (presentLiuqin.indexOf(lq) >= 0) continue;
+    const src = pure.rows.find(r => r.liuqin === lq);
+    if (src) out.push({ liuqin: lq, ganzhi: src.ganzhi, pos: src.pos, from: pureName });
+  }
+  return out;
+}
+
+// 变卦：动爻阴阳互换后的六爻值，再完整重新纳甲
+function changeYaos(yaos) {
+  return yaos.map(v => v === 6 ? 7 : v === 9 ? 8 : v);
+}
+
+// 十二长生：以卦宫五行为「我」，看爻支落在长生十二宫的哪一位（辅助取象）
+function changShengOf(wx, zhi) {
+  const start = CSHENG_START[wx];
+  if (start === undefined) return "—";
+  const idx = DIZHI.indexOf(zhi);
+  return CSHENG_12[((idx - start) % 12 + 12) % 12];
+}
+
+// 装卦总表：九字段一次排齐（含变卦、伏神、六神、纳音长生）
+function renderZhuang(benRows, benInfo, dongYaos, dayGan, bianRows) {
+  const fuList = fushenOf(benInfo.gong, benRows.map(r => r.liuqin), benInfo);
+  const fuByPos = {};
+  fuList.forEach(f => { fuByPos[f.pos] = f; });
+  const lsStart = LIUSHEN_START[dayGan] !== undefined ? LIUSHEN_START[dayGan] : 0;
+  const ying = ((benInfo.shi + 2) % 6) + 1;
+
+  let h = `<div class="ana-step"><b>装卦 · ${benInfo.gong}宫${benInfo.posName}｜世在${YAO_POS_NAME[benInfo.shi-1]}爻、应在${YAO_POS_NAME[ying-1]}爻</b><br>`;
+  h += `<span class="ana-hint">卦宫属<b>${benInfo.wx}</b>，以此为我装六亲；纳甲阳顺阴逆（乾震子起、坎寅起、艮辰起顺行，坤未起、巽丑起、离卯起、兑巳起逆行）；六神按${dayGan}日起${LIUSHEN_ORDER[lsStart]}，自初爻顺排。纳音与长生只作辅助取象，吉凶仍看五行旺衰与生克冲合。</span></div>`;
+
+  h += `<table class="chuan-table zhuang-table"><tr>`;
+  h += `<th>爻位</th><th>爻象</th><th>干支</th><th>六亲</th><th>世应</th><th>六神</th><th>纳音</th><th>长生</th><th>伏神</th>`;
+  h += `</tr>`;
+  // 传统从上爻往下排，符合看卦习惯
+  for (let i = 5; i >= 0; i--) {
+    const r = benRows[i];
+    const naYin = NA_YIN[r.ganzhi] || "—";
+    const cs = changShengOf(benInfo.wx, r.zhi);
+    const fu = fuByPos[r.pos];
+    h += `<tr class="${r.isDong ? 'dong-row' : ''}">`;
+    h += `<td class="k">${r.name}</td>`;
+    h += `<td>${r.yang ? '阳' : '阴'}${r.dongMark ? ` <b style="color:#f0d060;">${r.dongMark}</b>` : ''}</td>`;
+    h += `<td>${r.ganzhi}</td>`;
+    h += `<td>${r.liuqin}</td>`;
+    h += `<td>${r.shiying ? `<b class="k">${r.shiying}</b>` : ''}</td>`;
+    h += `<td>${LIUSHEN_ORDER[(lsStart + i) % 6]}<small style="color:#668;">(${LIUSHEN_MEAN[LIUSHEN_ORDER[(lsStart + i) % 6]]})</small></td>`;
+    h += `<td>${naYin}</td>`;
+    h += `<td>${cs}</td>`;
+    h += `<td>${fu ? `<span class="fu-shen">伏 ${fu.liuqin} ${fu.ganzhi}</span>` : ''}</td>`;
+    h += `</tr>`;
+  }
+  h += `</table>`;
+
+  // 动爻变卦装六亲：变卦经卦变了，干支重排，但六亲仍以本宫五行为我、世应不移动
+  if (dongYaos.length && bianRows) {
+    h += `<div class="ana-step"><b>变爻 · 动而之卦</b><br>`;
+    h += `<span class="ana-hint">动爻变后经卦重排干支，六亲仍以<b>${benInfo.gong}宫${benInfo.wx}</b>为「我」，世应不随变卦移动。只列动爻所在之位：</span></div>`;
+    h += `<table class="chuan-table"><tr><th>爻位</th><th>本卦干支·六亲</th><th>变卦干支·六亲</th></tr>`;
+    for (let i = 5; i >= 0; i--) {
+      if (dongYaos.indexOf(i + 1) < 0) continue;
+      const b = benRows[i], c = bianRows[i];
+      h += `<tr class="dong-row"><td class="k">${b.name} ${b.dongMark}</td>`;
+      h += `<td>${b.ganzhi} · ${b.liuqin}</td>`;
+      h += `<td>${c.ganzhi} · ${c.liuqin}</td></tr>`;
+    }
+    h += `</table>`;
+  }
+
+  if (fuList.length) {
+    h += `<p class="ana-hint">伏神说明：${fuList.map(f => `「${f.liuqin} ${f.ganzhi}」在本卦不上卦，伏于${YAO_POS_NAME[f.pos-1]}爻飞神之下，取自${f.from}同爻位`).join('；')}。不上卦不等于没有，只是不显，需看飞神与日辰是否把它引拔出来。</p>`;
+  }
+  return h;
+}
+
 function doLiuyao() {
   const question = document.getElementById('ly-question').value.trim();
   const loading = document.getElementById('ly-loading');
@@ -1624,9 +1820,26 @@ function renderLiuyao(res, question) {
   html += `<p>起卦时间：${now2.year}年${now2.month}月${now2.day}日 ${String(now2.hour).padStart(2,'0')}:${String(now2.minute).padStart(2,'0')}</p>`;
   if (question) html += `<p>占问事项：${question}　<span class="ana-tag">${topic.name}</span></p>`;
 
-  html += `<div class="gua-symbol">本卦：${BAGUA_SYMBOL[res.upperName]}${BAGUA_SYMBOL[res.lowerName]}</div>`;
+  const benTg = guaTrigrams(res.benGua) || { upName: res.upperName, loName: res.lowerName };
+  html += `<div class="gua-symbol">本卦：${BAGUA_SYMBOL[benTg.upName]||''}${BAGUA_SYMBOL[benTg.loName]||''}</div>`;
   html += `<p>本卦：<b>${res.benGua}</b>（${benJx}）${hasBian ? `　→　变卦：<b>${res.bianGua}</b>（${bianJx}）` : `　｜　静卦无变`}</p>`;
   html += `<p>动爻：${dongCount ? res.dongYaos.map(d => posNames[d-1]).join('、') : '无（六爻皆静）'}</p>`;
+
+  // —— 九字段装卦：卦体→爻位→动爻→变卦→世应→纳甲→六亲→六神→纳音长生 ——
+  const dayIdx = getJiaziIndex(now2.year, now2.month, now2.day);
+  const dayGz = JIAZI_60[dayIdx];
+  const dayGan = dayGz[0];
+  const benZhuang = najiaGua(res.benGua, res.yaos);
+  if (benZhuang) {
+    let bianRows = null;
+    if (hasBian) {
+      // 变卦按本宫五行取六亲、世应不随变卦移动
+      bianRows = (najiaGua(res.bianGua, changeYaos(res.yaos), { wx: benZhuang.wx, shi: benZhuang.shi }) || {}).rows || null;
+    }
+    html += `<h3>装卦 · 九字段</h3>`;
+    html += `<p class="ana-hint">月建日辰提纲：当日 <b>${dayGz}</b>（日干${dayGan}起六神）；月建按节气月取，下面取象未叠加旺衰，断卦时须把月建日辰的生克冲合一并算进来。</p>`;
+    html += renderZhuang(benZhuang.rows, benZhuang.gongInfo, res.dongYaos, dayGan, bianRows);
+  }
 
   html += `<h3>卦意详解</h3>`;
   html += `<div class="ana-step"><b>本卦 · ${res.benGua}｜当前的局面</b><br>${guaBrief(res.benGua)}。<br><span class="ana-hint">这一卦说的是事情「现在」处在什么状态。</span></div>`;
